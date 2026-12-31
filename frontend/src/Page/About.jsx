@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import Layout from "../compents/Layout.jsx";
+import Layout from "../components/Layout.jsx";
 
 const css = `
 .split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 22px; margin-top: 36px; align-items: start; }
@@ -34,7 +34,7 @@ const team = [
     { name: "Ahmed Akoum", role: "Founder & Director" },
     { name: "Aya Aoun", role: "Administrator Assistant" },
     { name: "Sara Atik", role: "Administrator Assistant" },
-    { name: "Ivan  Maatouk", role: "Tutor" },
+    
 ];
 
 const initials = (name) => name.split(" ").map((p) => p[0]).join("");
