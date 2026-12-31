@@ -9,7 +9,9 @@ USE akoum_db;
 -- tutor tables from the earlier version are removed too
 DROP VIEW IF EXISTS tutor_overview;
 
-DROP TABLE IF EXISTS tutor_attendance,
+DROP TABLE IF EXISTS student_monthly_plans,
+monthly_grade_prices,
+tutor_attendance,
 attendance,
 payments,
 expenses,
@@ -35,12 +37,50 @@ CREATE TABLE users (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE = InnoDB;
 
+CREATE TABLE monthly_grade_prices (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    grade_name VARCHAR(30) NOT NULL UNIQUE,
+    monthly_price DECIMAL(10, 2) NOT NULL,
+    CONSTRAINT chk_monthly_grade_price CHECK (monthly_price > 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE student_monthly_plans (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    student_id INT UNSIGNED NOT NULL,
+    plan_month DATE NOT NULL,
+    grade_name VARCHAR(30) NOT NULL,
+    monthly_price DECIMAL(10, 2) NOT NULL,
+    subject_details VARCHAR(200) NULL,
+    payment_status ENUM('unpaid', 'paid') NOT NULL DEFAULT 'unpaid',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_student_plan_month (student_id, plan_month),
+    CONSTRAINT chk_student_plan_month_start CHECK (DAY(plan_month) = 1),
+    CONSTRAINT chk_student_plan_price CHECK (monthly_price > 0),
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+INSERT INTO
+    monthly_grade_prices (grade_name, monthly_price)
+VALUES
+    ('KG1', 80),
+    ('KG2', 80),
+    ('KG3', 80),
+    ('Grade 1', 100),
+    ('Grade 2', 100),
+    ('Grade 3', 100),
+    ('Grade 4', 100),
+    ('Grade 5', 100),
+    ('Grade 6', 100),
+    ('Grade 7', 120),
+    ('Grade 8', 140),
+    ('Grade 9', 160),
+    ('Grade 10', 180),
+    ('Grade 11', 200),
+    ('Grade 12', 220);
+
 CREATE TABLE subjects (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(60) NOT NULL UNIQUE,
-    price DECIMAL(8, 2) NOT NULL DEFAULT 0,
-    -- USD per session
-    CONSTRAINT chk_price CHECK (price >= 0)
+    name VARCHAR(60) NOT NULL UNIQUE
 ) ENGINE = InnoDB;
 
 CREATE TABLE bookings (
@@ -52,7 +92,7 @@ CREATE TABLE bookings (
     session_type ENUM('In person', 'Online') NOT NULL DEFAULT 'In person',
     status ENUM('pending', 'confirmed', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
     price DECIMAL(8, 2) NOT NULL DEFAULT 0,
-    -- price when booked
+    -- price for an individually booked session
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     -- NULL when cancelled, so the same time can be booked again
     slot_taken TINYINT AS (IF(status = 'cancelled', NULL, 1)) STORED,
@@ -128,15 +168,15 @@ CREATE TABLE messages (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE = InnoDB;
 
--- Starting subjects. The prices are examples: change them in the dashboard.
+-- Starting subjects.
 INSERT INTO
-    subjects (name, price)
+    subjects (name)
 VALUES
-    ('Mathematics', 15),
-    ('Physics', 15),
-    ('Computer Science', 20),
-    ('English', 12),
-    ('Arabic', 12),
-    ('History', 10),
-    ('Chemistry', 15),
-    ('Biology', 15);
+    ('Mathematics'),
+    ('Physics'),
+    ('Computer Science'),
+    ('English'),
+    ('Arabic'),
+    ('History'),
+    ('Chemistry'),
+    ('Biology');

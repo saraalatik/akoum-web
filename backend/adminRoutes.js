@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const pool = require('./db');
 const { requireAdmin } = require('./auth');
-const { usernameError, passwordError } = require('./validators');
+const { usernameError, passwordError, monthStart } = require('./validators');
 
 const router = express.Router();
 const asyncRoute = (handler) => (req, res, next) => {
@@ -17,6 +17,8 @@ const resources = new Set([
   'attendance',
   'tutor-attendance',
   'messages',
+  'grade-prices',
+  'monthly-plans',
 ]);
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
@@ -26,6 +28,7 @@ const bookingStatuses = ['pending', 'confirmed', 'completed', 'cancelled'];
 const sessionTypes = ['In person', 'Online'];
 const attendanceStatuses = ['present', 'absent'];
 const tutorAttendanceStatuses = ['present', 'absent', 'late', 'excused'];
+const universityGrade = 'University';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -80,6 +83,14 @@ function validDate(value, label) {
   return value;
 }
 
+function validMonth(value) {
+  const start = monthStart(value);
+  if (!start) {
+    throw new HttpError(400, 'Plan month must be a valid year and month.');
+  }
+  return start;
+}
+
 function enumValue(value, allowed, label) {
   if (!allowed.includes(value)) {
     throw new HttpError(400, `${label} is invalid.`);
@@ -131,7 +142,7 @@ async function listRecords(resource) {
       JOIN users u ON u.id = b.student_id
       JOIN subjects s ON s.id = b.subject_id
       ORDER BY b.session_date DESC, b.session_time DESC`,
-    subjects: 'SELECT id, name, price FROM subjects ORDER BY name',
+    subjects: 'SELECT id, name FROM subjects ORDER BY name',
     payments: `
       SELECT p.id, p.student_id, u.full_name AS student_name, p.booking_id,
              p.amount, p.method, p.paid_on, p.note
@@ -154,6 +165,16 @@ async function listRecords(resource) {
     messages: `
       SELECT id, name, email, subject, message, is_read, created_at
       FROM messages ORDER BY created_at DESC`,
+    'grade-prices': `
+      SELECT id, grade_name, monthly_price
+      FROM monthly_grade_prices ORDER BY id`,
+    'monthly-plans': `
+      SELECT p.id, p.student_id, u.full_name AS student_name, u.username,
+             p.plan_month, p.grade_name, p.monthly_price, p.subject_details,
+             p.payment_status, p.created_at
+      FROM student_monthly_plans p
+      JOIN users u ON u.id = p.student_id
+      ORDER BY p.plan_month DESC, p.id DESC`,
   };
   const [rows] = await pool.query(queries[resource]);
   return rows;
@@ -175,10 +196,9 @@ async function createRecord(resource, body) {
   }
   if (resource === 'subjects') {
     const name = requiredText(body.name, 'Subject name', 60);
-    const price = amountValue(body.price, 'Price', true, 999999.99);
     const [result] = await pool.execute(
-      'INSERT INTO subjects (name, price) VALUES (?, ?)',
-      [name, price],
+      'INSERT INTO subjects (name) VALUES (?)',
+      [name],
     );
     return result.insertId;
   }
@@ -249,6 +269,28 @@ async function createRecord(resource, body) {
     );
     return result.insertId;
   }
+  if (resource === 'grade-prices') {
+    const gradeName = requiredText(body.grade_name, 'Grade', 30);
+    if (gradeName === universityGrade) {
+      throw new HttpError(400, 'University pricing is entered for each monthly plan.');
+    }
+    const monthlyPrice = amountValue(body.monthly_price, 'Monthly price');
+    const [result] = await pool.execute(
+      'INSERT INTO monthly_grade_prices (grade_name, monthly_price) VALUES (?, ?)',
+      [gradeName, monthlyPrice],
+    );
+    return result.insertId;
+  }
+  if (resource === 'monthly-plans') {
+    const plan = await monthlyPlanValues(body);
+    const [result] = await pool.execute(
+      `INSERT INTO student_monthly_plans
+        (student_id, plan_month, grade_name, monthly_price, subject_details, payment_status)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [plan.studentId, plan.planMonth, plan.gradeName, plan.monthlyPrice, plan.subjectDetails, plan.paymentStatus],
+    );
+    return result.insertId;
+  }
   throw new HttpError(405, 'This record type cannot be created here.');
 }
 
@@ -285,8 +327,7 @@ async function updateRecord(resource, req) {
   }
   if (resource === 'subjects') {
     const name = requiredText(body.name, 'Subject name', 60);
-    const price = amountValue(body.price, 'Price', true, 999999.99);
-    const [result] = await pool.execute('UPDATE subjects SET name = ?, price = ? WHERE id = ?', [name, price, id]);
+    const [result] = await pool.execute('UPDATE subjects SET name = ? WHERE id = ?', [name, id]);
     await ensureUpdated(result, 'subjects', 'id', id, 'Subject');
     return;
   }
@@ -366,6 +407,29 @@ async function updateRecord(resource, req) {
     await ensureUpdated(result, 'messages', 'id', id, 'Message');
     return;
   }
+  if (resource === 'grade-prices') {
+    const gradeName = requiredText(body.grade_name, 'Grade', 30);
+    if (gradeName === universityGrade) {
+      throw new HttpError(400, 'University pricing is entered for each monthly plan.');
+    }
+    const monthlyPrice = amountValue(body.monthly_price, 'Monthly price');
+    const [result] = await pool.execute(
+      'UPDATE monthly_grade_prices SET grade_name = ?, monthly_price = ? WHERE id = ?',
+      [gradeName, monthlyPrice, id],
+    );
+    await ensureUpdated(result, 'monthly_grade_prices', 'id', id, 'Grade price');
+    return;
+  }
+  if (resource === 'monthly-plans') {
+    const plan = await monthlyPlanValues(body);
+    const [result] = await pool.execute(
+      `UPDATE student_monthly_plans SET student_id = ?, plan_month = ?, grade_name = ?,
+       monthly_price = ?, subject_details = ?, payment_status = ? WHERE id = ?`,
+      [plan.studentId, plan.planMonth, plan.gradeName, plan.monthlyPrice, plan.subjectDetails, plan.paymentStatus, id],
+    );
+    await ensureUpdated(result, 'student_monthly_plans', 'id', id, 'Monthly plan');
+    return;
+  }
   throw new HttpError(405, 'This record type cannot be edited here.');
 }
 
@@ -384,6 +448,30 @@ async function assertStudent(studentId) {
   if (!students.length) throw new HttpError(400, 'Choose an existing student account.');
 }
 
+async function monthlyPlanValues(body) {
+  const studentId = positiveId(body.student_id, 'Student');
+  await assertStudent(studentId);
+  const planMonth = validMonth(body.plan_month);
+  const gradeName = requiredText(body.grade_name, 'Grade', 30);
+  const paymentStatus = enumValue(body.payment_status || 'unpaid', ['unpaid', 'paid'], 'Payment status');
+  let monthlyPrice;
+  let subjectDetails = null;
+
+  if (gradeName === universityGrade) {
+    monthlyPrice = amountValue(body.monthly_price, 'Monthly price');
+    subjectDetails = requiredText(body.subject_details, 'Requested subjects', 200);
+  } else {
+    const [prices] = await pool.execute(
+      'SELECT monthly_price FROM monthly_grade_prices WHERE grade_name = ?',
+      [gradeName],
+    );
+    if (!prices.length) throw new HttpError(400, 'Choose a grade with a configured monthly price.');
+    monthlyPrice = prices[0].monthly_price;
+  }
+
+  return { studentId, planMonth, gradeName, monthlyPrice, subjectDetails, paymentStatus };
+}
+
 async function deleteRecord(resource, req) {
   const id = recordId(req);
   const tables = {
@@ -394,6 +482,8 @@ async function deleteRecord(resource, req) {
     'tutor-attendance': ['tutor_attendance', 'id'],
     messages: ['messages', 'id'],
     attendance: ['attendance', 'booking_id'],
+    'grade-prices': ['monthly_grade_prices', 'id'],
+    'monthly-plans': ['student_monthly_plans', 'id'],
   };
   if (resource === 'users') {
     const [users] = await pool.execute('SELECT id, role FROM users WHERE id = ?', [id]);

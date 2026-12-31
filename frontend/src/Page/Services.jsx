@@ -17,6 +17,14 @@ const css = `
   background: rgba(96,208,248,.1); border: 1px solid rgba(96,208,248,.3);
 }
 
+.monthly-plan { max-width: 760px; margin: 0 auto; }
+.monthly-plan p { color: rgba(255,255,255,.78); line-height: 1.65; }
+.monthly-price-table { width: 100%; border-collapse: collapse; text-align: left; }
+.monthly-price-table th, .monthly-price-table td { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.monthly-price-table th { color: rgba(255,255,255,.65); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.monthly-price-table td:last-child { color: #60d0f8; font-weight: 700; }
+.monthly-price-wrap { overflow-x: auto; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; }
+
 .faq-list { max-width: 800px; margin: 0 auto; display: grid; gap: 12px; text-align: left; }
 .faq { border-radius: 18px; padding: 0 22px; }
 .faq summary { cursor: pointer; padding: 18px 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
@@ -27,6 +35,8 @@ const css = `
 
 @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
 `;
+
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 const services = [
     {
@@ -68,11 +78,16 @@ const faqs = [
 export default function Services() {
     const [subjects, setSubjects] = useState([]);
     const [subjectsError, setSubjectsError] = useState("");
+    const [gradePrices, setGradePrices] = useState([]);
+    const [pricesError, setPricesError] = useState("");
 
     useEffect(() => {
         api("/subjects")
             .then((items) => setSubjects(items.map((item) => item.name)))
             .catch((error) => setSubjectsError(error.message));
+        api("/grade-prices")
+            .then(setGradePrices)
+            .catch((error) => setPricesError(error.message));
     }, []);
 
     return (
@@ -98,6 +113,33 @@ export default function Services() {
                             <p className="best">{s.best}</p>
                         </article>
                     ))}
+                </div>
+            </section>
+
+            <section className="section">
+                <h2>Monthly all-subject plan</h2>
+                <p className="sub">Unlimited sessions across all subjects for one monthly price, based on school grade.</p>
+                <div className="monthly-plan">
+                    <div className="monthly-price-wrap">
+                        <table className="monthly-price-table">
+                            <thead><tr><th>Grade</th><th>Monthly price</th></tr></thead>
+                            <tbody>
+                                {gradePrices.map((plan) => (
+                                    <tr key={plan.grade_name}>
+                                        <td>{plan.grade_name}</td>
+                                        <td>{money.format(Number(plan.monthly_price))} / month</td>
+                                    </tr>
+                                ))}
+                                {!gradePrices.length && !pricesError && (
+                                    <tr><td colSpan="2">Loading monthly prices...</td></tr>
+                                )}
+                                {pricesError && (
+                                    <tr><td colSpan="2" role="alert">{pricesError}</td></tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p><strong>University students:</strong> monthly pricing is customized based on the requested subjects.</p>
                 </div>
             </section>
 

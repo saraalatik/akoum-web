@@ -7,6 +7,8 @@ const sections = [
   { label: "Users", resource: "users" },
   { label: "Bookings", resource: "bookings" },
   { label: "Subjects", resource: "subjects" },
+  { label: "Grade prices", resource: "grade-prices" },
+  { label: "Monthly plans", resource: "monthly-plans" },
   { label: "Payments", resource: "payments" },
   { label: "Expenses", resource: "expenses" },
   { label: "Student attendance", resource: "attendance" },
@@ -30,11 +32,22 @@ const fields = {
     { name: "session_time", label: "Session time", type: "time" },
     { name: "session_type", label: "Session type", type: "select", options: ["In person", "Online"] },
     { name: "status", label: "Status", type: "select", options: ["pending", "confirmed", "completed", "cancelled"] },
-    { name: "price", label: "Price (USD)", type: "number", min: 0, step: "0.01" },
+    { name: "price", label: "Individual session price (USD)", type: "number", min: 0, step: "0.01" },
   ],
   subjects: [
     { name: "name", label: "Subject name", required: true },
-    { name: "price", label: "Price per session (USD)", type: "number", min: 0, step: "0.01" },
+  ],
+  "grade-prices": [
+    { name: "grade_name", label: "Grade", required: true },
+    { name: "monthly_price", label: "Monthly plan price (USD)", type: "number", min: 0.01, step: "0.01" },
+  ],
+  "monthly-plans": [
+    { name: "student_id", label: "Student", type: "select", choices: "students" },
+    { name: "plan_month", label: "Plan month", type: "month" },
+    { name: "grade_name", label: "Grade or program", type: "select", choices: "grade-plans" },
+    { name: "subject_details", label: "University subjects", onlyUniversity: true },
+    { name: "monthly_price", label: "Custom monthly price (USD)", type: "number", min: 0.01, step: "0.01", onlyUniversity: true },
+    { name: "payment_status", label: "Plan payment status", type: "select", options: ["unpaid", "paid"] },
   ],
   payments: [
     { name: "student_id", label: "Student (optional)", type: "select", choices: "students", optional: true },
@@ -71,9 +84,14 @@ const columns = {
   ],
   bookings: [
     ["student_name", "Student"], ["subject", "Subject"], ["session_date", "Date"],
-    ["session_time", "Time"], ["session_type", "Type"], ["status", "Status"], ["price", "Price (USD)"],
+    ["session_time", "Time"], ["session_type", "Type"], ["status", "Status"], ["price", "Session price (USD)"],
   ],
-  subjects: [["name", "Subject"], ["price", "Price per session (USD)"]],
+  subjects: [["name", "Subject"]],
+  "grade-prices": [["grade_name", "Grade"], ["monthly_price", "Monthly price (USD)"]],
+  "monthly-plans": [
+    ["student_name", "Student"], ["grade_name", "Grade or program"], ["plan_month", "Month"],
+    ["monthly_price", "Monthly price (USD)"], ["payment_status", "Paid status"], ["subject_details", "University subjects"],
+  ],
   payments: [
     ["student_name", "Student"], ["amount", "Amount (USD)"], ["method", "Method"], ["paid_on", "Paid on"], ["note", "Note"],
   ],
@@ -96,7 +114,7 @@ const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD
 
 function displayValue(field, value) {
   if (value === null || value === undefined || value === "") return "—";
-  if (field === "price" || field === "amount") return money.format(Number(value));
+  if (field === "price" || field === "amount" || field === "monthly_price") return money.format(Number(value));
   if (field === "is_read") return value ? "Yes" : "No";
   return String(value);
 }
@@ -114,6 +132,8 @@ function initialValues(resource, record) {
     } else if (record && record[field.name] !== undefined && record[field.name] !== null) {
       values[field.name] = field.type === "time"
         ? String(record[field.name]).slice(0, 5)
+        : field.type === "month"
+          ? String(record[field.name]).slice(0, 7)
         : record[field.name];
     } else if (field.name === "role") {
       values[field.name] = "student";
@@ -123,10 +143,14 @@ function initialValues(resource, record) {
       values[field.name] = "present";
     } else if (field.name === "status" && resource === "tutor-attendance") {
       values[field.name] = "present";
+    } else if (field.name === "payment_status") {
+      values[field.name] = "unpaid";
     } else if (field.name === "session_type") {
       values[field.name] = "In person";
     } else if (field.name === "method") {
       values[field.name] = "Cash";
+    } else if (field.name === "plan_month") {
+      values[field.name] = today().slice(0, 7);
     } else if (field.name === "paid_on" || field.name === "spent_on" || field.name === "attended_on" || field.name === "session_date") {
       values[field.name] = today();
     } else if (field.name === "is_read") {
@@ -152,6 +176,9 @@ function choiceOptions(field, choices) {
       booking.id,
       `#${booking.id} · ${booking.student_name} · ${booking.subject} · ${booking.session_date}`,
     ]);
+  }
+  if (field.choices === "grade-plans") {
+    return [...choices.gradePrices.map((price) => [price.grade_name, price.grade_name]), ["University", "University (custom price)"]];
   }
   return (field.options || []).map((option) => [option, option]);
 }
@@ -188,6 +215,9 @@ function DataTable({ resource, rows, onEdit, onDelete }) {
 }
 
 function RecordForm({ resource, record, values, setValues, choices, onSave, onCancel, saving, error }) {
+  const visibleFields = fields[resource].filter(
+    (field) => !field.onlyUniversity || values.grade_name === "University",
+  );
   const submit = (event) => {
     event.preventDefault();
     const body = { ...values };
@@ -204,16 +234,28 @@ function RecordForm({ resource, record, values, setValues, choices, onSave, onCa
         <h2 id="admin-form-title">{record ? "Edit" : "Add"} {resource === "tutor-attendance" ? "tutor attendance" : resource.replaceAll("-", " ").replace(/^\w/, (letter) => letter.toUpperCase())}</h2>
         <form className="admin-record-form" onSubmit={submit}>
           {error && <p className="admin-error admin-form-error" role="alert">{error}</p>}
-          {fields[resource].map((field) => (
+          {visibleFields.map((field) => (
             <label className="admin-form-field" key={field.name}>
               <span>{field.label}</span>
               {field.type === "select" ? (
                 <select
                   required={!field.optional}
                   value={values[field.name]}
-                  onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
+                  onChange={(event) => setValues((current) => {
+                    const updated = { ...current, [field.name]: event.target.value };
+                    if (resource === "monthly-plans" && field.name === "student_id") {
+                      const selectedStudent = choices.users.find((item) => String(item.id) === event.target.value);
+                      const studentGrade = selectedStudent?.grade;
+                      updated.grade_name = studentGrade === "University"
+                        || choices.gradePrices.some((price) => price.grade_name === studentGrade)
+                        ? studentGrade
+                        : "";
+                    }
+                    return updated;
+                  })}
                 >
                   {field.optional && <option value="">Not linked</option>}
+                  {!field.optional && field.choices && <option value="" disabled>Choose...</option>}
                   {choiceOptions(field, choices).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
@@ -235,7 +277,9 @@ function RecordForm({ resource, record, values, setValues, choices, onSave, onCa
                   minLength={field.type === "password" ? 8 : undefined}
                   maxLength={field.type === "password" ? 72 : undefined}
                   step={field.step}
-                  value={values[field.name]}
+                  value={field.type === "month" && values[field.name]
+                    ? String(values[field.name]).slice(0, 7)
+                    : values[field.name]}
                   onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
                 />
               )}
@@ -246,6 +290,12 @@ function RecordForm({ resource, record, values, setValues, choices, onSave, onCa
           )}
           {resource === "users" && !record && (
             <p className="admin-form-hint">Passwords must contain at least 8 characters.</p>
+          )}
+          {resource === "monthly-plans" && (
+            <p className="admin-form-hint">
+              School prices use the configured grade rate. University plans need a custom price and subject details.
+              Plan paid status is manual; record actual income separately in Payments.
+            </p>
           )}
           <div className="admin-modal-actions">
             <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
@@ -277,7 +327,7 @@ export default function Admin({ user, onLogout }) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [formRecord, setFormRecord] = useState(null);
   const [formValues, setFormValues] = useState({});
-  const [choices, setChoices] = useState({ users: [], subjects: [], bookings: [] });
+  const [choices, setChoices] = useState({ users: [], subjects: [], bookings: [], gradePrices: [] });
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -309,8 +359,8 @@ export default function Admin({ user, onLogout }) {
     setFormValues(initialValues(resource, record));
     setFormOpen(false);
     try {
-      const nextChoices = { users: [], subjects: [], bookings: [] };
-      if (["bookings", "payments"].includes(resource)) {
+      const nextChoices = { users: [], subjects: [], bookings: [], gradePrices: [] };
+      if (["bookings", "payments", "monthly-plans"].includes(resource)) {
         nextChoices.users = await api("/admin/users");
       }
       if (["bookings"].includes(resource)) {
@@ -319,6 +369,9 @@ export default function Admin({ user, onLogout }) {
       if (["payments", "attendance"].includes(resource)) {
         nextChoices.bookings = await api("/admin/bookings");
         if (resource === "payments") nextChoices.users = await api("/admin/users");
+      }
+      if (resource === "monthly-plans") {
+        nextChoices.gradePrices = await api("/admin/grade-prices");
       }
       setChoices(nextChoices);
       setFormOpen(true);

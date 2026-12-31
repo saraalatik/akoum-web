@@ -16,6 +16,30 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-color: rgba(96, 208, 248, 0.62) rgba(255, 255, 255, 0.06);
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--cyan), var(--blue));
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #9be4ff, #5f9cff);
+  background-clip: padding-box;
 }
 
 html,
@@ -68,6 +92,7 @@ a {
   min-width: 0;
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 .login-page,

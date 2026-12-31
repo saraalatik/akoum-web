@@ -40,8 +40,19 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 app.get('/api/subjects', async (req, res, next) => {
   try {
-    const [subjects] = await pool.query('SELECT id, name, price FROM subjects ORDER BY name');
+    const [subjects] = await pool.query('SELECT id, name FROM subjects ORDER BY name');
     return res.json(subjects);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/api/grade-prices', async (req, res, next) => {
+  try {
+    const [prices] = await pool.query(
+      'SELECT grade_name, monthly_price FROM monthly_grade_prices ORDER BY id',
+    );
+    return res.json(prices);
   } catch (error) {
     return next(error);
   }
@@ -118,6 +129,9 @@ app.use('/api/admin', adminRoutes);
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   if (error.code === 'ER_DUP_ENTRY') {
+    if (error.sqlMessage && error.sqlMessage.includes('uq_student_plan_month')) {
+      return res.status(409).json({ error: 'This student already has a plan for that month.' });
+    }
     return res.status(409).json({ error: 'That username or subject already exists.' });
   }
   if (error.code === 'ER_NO_REFERENCED_ROW_2' || error.code === 'ER_ROW_IS_REFERENCED_2') {

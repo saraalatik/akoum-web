@@ -13,6 +13,7 @@ Start **MySQL** in the XAMPP Control Panel.
 
 - For a new database, import `database/akoum_db.sql` in phpMyAdmin. **This setup script drops and recreates the AKOUM tables**, so do not import it over a database containing records you need.
 - For an existing database, back it up first, then run `database/migrate_users_and_tutor_attendance.sql` once in phpMyAdmin. This adds unique usernames, removes the users' email field, and adds tutor attendance without dropping records. Existing users receive temporary usernames such as `user12`; admins can change them after signing in.
+- After that migration, run `database/migrate_monthly_pricing_and_plans.sql` in phpMyAdmin. It adds monthly grade pricing and student plan tables. It is safe to rerun and does not overwrite prices already edited in Admin. Do not rerun the users/tutor migration if it has already been applied.
 
 The contact-message table still stores sender email addresses; email was removed only from user accounts and login.
 
@@ -61,12 +62,16 @@ Vite runs the website at `http://localhost:5173` and proxies `/api` requests to 
 
 - Username/password login with an HTTP-only, signed session cookie
 - User and student account management
-- Bookings, subjects/prices, payments, and expenses
+- Individual bookings, subjects, editable grade-based monthly prices, and monthly student plans
+- Monthly all-subject prices: KG1-KG3 $80; Grades 1-6 $100; Grade 7 $120, increasing by $20 per grade through Grade 12 ($220)
+- University monthly plans with manually entered prices based on requested subjects
+- Existing subject price values are preserved in an upgraded database but no longer drive or appear in the app; individual booking prices remain available
+- Payments and expenses
 - Student booking attendance and tutor attendance records
 - Contact inbox with read/unread and delete controls
 - Current-month and all-time USD income, expenses, and net income
 
-Financial totals use recorded payments as income and recorded expenses as outgoings. They are operational summaries, not a substitute for accounting advice or verified financial statements.
+Monthly plan paid/unpaid status is tracked manually and is separate from Payments. Marking a plan paid does not add income to the financial totals; record the actual payment under Payments. Financial totals use recorded payments as income and recorded expenses as outgoings. They are operational summaries, not a substitute for accounting advice or verified financial statements.
 
 ## Useful commands
 
