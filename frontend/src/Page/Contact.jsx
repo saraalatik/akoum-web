@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Layout from "../compents/Layout.jsx";
+import { api } from "../api.js";
 
 const css = `
 .contact-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; margin-top: 36px; align-items: start; }
@@ -64,29 +65,33 @@ export default function Contact() {
     const [values, setValues] = useState(empty);
     const [errors, setErrors] = useState({});
     const [sent, setSent] = useState(false);
+    const [submitError, setSubmitError] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const onChange = (e) => {
         const { name, value } = e.target;
         setValues((v) => ({ ...v, [name]: value }));
         if (errors[name]) setErrors((er) => ({ ...er, [name]: undefined }));
         setSent(false);
+        setSubmitError("");
     };
 
-    const onSubmit = (e) => {
+    const onSubmit = async (e) => {
         e.preventDefault();
         const errs = validate(values);
         setErrors(errs);
         if (Object.keys(errs).length) return;
 
         try {
-            const list = JSON.parse(localStorage.getItem("akoum-messages")) || [];
-            list.push({ ...values, date: new Date().toISOString() });
-            localStorage.setItem("akoum-messages", JSON.stringify(list));
-        } catch {
-            /* storage unavailable, ignore */
+            setIsSubmitting(true);
+            await api("/messages", { method: "POST", body: JSON.stringify(values) });
+            setSent(true);
+            setValues(empty);
+        } catch (error) {
+            setSubmitError(error.message);
+        } finally {
+            setIsSubmitting(false);
         }
-        setSent(true);
-        setValues(empty);
     };
 
     return (
@@ -96,7 +101,7 @@ export default function Contact() {
             <section className="page-head">
                 <span className="pill">Contact</span>
                 <h1>We'd love to <span className="accent">hear from you</span></h1>
-                <p>Questions about sessions, tutors or prices? Send us a message or visit the center.</p>
+                <p>Questions about sessions, subjects or prices? Send us a message or visit the center.</p>
             </section>
 
             <div className="wrap contact-layout">
@@ -109,6 +114,7 @@ export default function Contact() {
                             Thank you! Your message was sent. We'll get back to you soon.
                         </div>
                     )}
+                    {submitError && <div className="err" role="alert">{submitError}</div>}
 
                     <form onSubmit={onSubmit} noValidate>
                         <div className="form-field">
@@ -136,7 +142,6 @@ export default function Contact() {
                             <select id="subject" name="subject" className="input" value={values.subject} onChange={onChange}>
                                 <option>General question</option>
                                 <option>Book a session</option>
-                                <option>Become a tutor</option>
                                 <option>Other</option>
                             </select>
                         </div>
@@ -153,7 +158,9 @@ export default function Contact() {
                         </div>
 
                         <div className="form-actions">
-                            <button type="submit" className="btn btn-primary">Send message</button>
+                            <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                                {isSubmitting ? "Sending..." : "Send message"}
+                            </button>
                         </div>
                     </form>
                 </section>

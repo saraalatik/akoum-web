@@ -1,13 +1,12 @@
 import { Link } from "react-router-dom";
 import Layout from "../compents/Layout.jsx";
-import { tutors } from "./tutors.js";
 import "./Home.css";
 
 const stats = [
-    { value: "500+", label: "Students taught" },
-    { value: `${tutors.length}+`, label: "Expert tutors" },
-    { value: "15+", label: "Subjects covered" },
-    { value: "10+", label: "Years of experience" },
+    { value: "8+", label: "Subjects covered" },
+    { value: "1:1", label: "Personal support" },
+    { value: "3", label: "Learning formats" },
+    { value: "100%", label: "Focused on progress" },
 ];
 
 const services = [
@@ -26,8 +25,8 @@ const services = [
 const steps = [
     {
         number: "01",
-        title: "Find a tutor",
-        text: "Browse our tutors and find the right match for your subject.",
+        title: "Choose a subject",
+        text: "Tell us what you want to learn and what support you need.",
     },
     {
         number: "02",
@@ -59,34 +58,23 @@ const feedback = [
     },
 ];
 
-const initials = (name) =>
-    name
-        .split(" ")
-        .map((part) => part[0])
-        .join("");
-
 const stars = (rating) =>
     "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating));
 
 export default function Home() {
-    const featuredTutors = [...tutors]
-        .sort((a, b) => b.rating - a.rating)
-        .slice(0, 4);
-
     return (
         <Layout>
             <section className="hero">
                 <span className="pill">AKOUM Tutoring Center</span>
                 <h1>
-                    Learn with the right tutor, <span className="accent">at AKOUM</span>
+                    Make progress with personalized learning <span className="accent">at AKOUM</span>
                 </h1>
                 <p className="lead">
-                    Expert tutors, flexible sessions and real results—learning that works
-                    for you.
+                    Supportive lessons, clear goals, and learning that works for you.
                 </p>
                 <div className="hero-actions">
-                    <Link to="/tutors" className="btn btn-primary">
-                        Find a Tutor
+                    <Link to="/contact" className="btn btn-primary">
+                        Get in Touch
                     </Link>
                     <Link to="/about" className="btn btn-ghost">
                         Learn More
@@ -143,46 +131,6 @@ export default function Home() {
 
             <section className="section">
                 <div className="section-heading">
-                    <span className="pill">Meet our tutors</span>
-                    <h2>Learn from people who care</h2>
-                    <p className="sub">
-                        Experienced tutors ready to help you reach your goals.
-                    </p>
-                </div>
-                <div className="grid grid-4">
-                    {featuredTutors.map((tutor) => (
-                        <article key={tutor.id} className="card glass home-tutor">
-                            <div className="avatar">{initials(tutor.name)}</div>
-                            <h3>{tutor.name}</h3>
-                            <div className="tags">
-                                {tutor.subjects.slice(0, 2).map((subject) => (
-                                    <span key={subject} className="tag">
-                                        {subject}
-                                    </span>
-                                ))}
-                            </div>
-                            <p className="rating">
-                                <span className="stars">{stars(tutor.rating)}</span>{" "}
-                                {tutor.rating} ({tutor.reviews})
-                            </p>
-                            <Link
-                                to={`/tutors#tutor-${tutor.id}`}
-                                className="btn btn-small btn-primary"
-                            >
-                                View Profile
-                            </Link>
-                        </article>
-                    ))}
-                </div>
-                <div className="home-more">
-                    <Link to="/tutors" className="btn btn-ghost">
-                        Browse All Tutors
-                    </Link>
-                </div>
-            </section>
-
-            <section className="section">
-                <div className="section-heading">
                     <span className="pill">Student stories</span>
                     <h2>Real progress, real confidence</h2>
                 </div>
@@ -202,9 +150,9 @@ export default function Home() {
             <section className="section">
                 <div className="cta glass">
                     <h2>Ready to reach your goals?</h2>
-                    <p>Find a tutor who will help you move forward with confidence.</p>
-                    <Link to="/tutors" className="btn btn-primary">
-                        Find Your Tutor
+                    <p>Tell us about your learning goals and we will help you plan the next step.</p>
+                    <Link to="/contact" className="btn btn-primary">
+                        Contact the Center
                     </Link>
                 </div>
             </section>

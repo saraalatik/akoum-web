@@ -127,8 +127,8 @@ export default function About() {
             <section className="section">
                 <div className="cta glass">
                     <h2>Ready to learn with us?</h2>
-                    <p>Browse our tutors and take your first day at the center as a trial for free.</p>
-                    <Link to="/tutors" className="btn btn-primary">Find a Tutor</Link>
+                    <p>Tell us what you want to learn and we will help you plan your first step.</p>
+                    <Link to="/contact" className="btn btn-primary">Contact the Center</Link>
                 </div>
             </section>
         </Layout>

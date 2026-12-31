@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 import Layout from "../compents/Layout.jsx";
-import { tutors } from "./tutors.js";
+import { api } from "../api.js";
 
 const css = `
 .grid-2 { grid-template-columns: repeat(2, 1fr); }
@@ -52,21 +53,28 @@ const services = [
 ];
 
 const steps = [
-    { n: 1, title: "Find a tutor", text: "Browse tutors and filter by the subject you need." },
-    { n: 2, title: "Book a session", text: "Pick a date and time for your visit to the center." },
-    { n: 3, title: "Start learning", text: "Meet your tutor and track your progress." },
+    { n: 1, title: "Choose a subject", text: "Tell us which subject and topics you want help with." },
+    { n: 2, title: "Plan your sessions", text: "Contact the center to find a schedule that works." },
+    { n: 3, title: "Start learning", text: "Build confidence with a clear plan and steady practice." },
 ];
 
 const faqs = [
-    { q: "How do I book a session?", a: "Open a tutor's profile, choose a date, a time slot and the session type, then confirm your booking." },
+    { q: "How do I arrange a session?", a: "Contact the center with the subject and schedule you need, and we will help plan your sessions." },
     { q: "Where do sessions take place?", a: "Tutoring sessions take place in person at the AKOUM center." },
     { q: "Can I change or cancel a booking?", a: "Yes. You can manage your sessions from your dashboard after logging in." },
     { q: "Which subjects do you cover?", a: "We cover sciences, languages, math and computer science, with more added as new tutors join." },
 ];
 
-const allSubjects = [...new Set(tutors.flatMap((t) => t.subjects))];
-
 export default function Services() {
+    const [subjects, setSubjects] = useState([]);
+    const [subjectsError, setSubjectsError] = useState("");
+
+    useEffect(() => {
+        api("/subjects")
+            .then((items) => setSubjects(items.map((item) => item.name)))
+            .catch((error) => setSubjectsError(error.message));
+    }, []);
+
     return (
         <Layout>
             <style>{css}</style>
@@ -95,9 +103,11 @@ export default function Services() {
 
             <section className="section">
                 <h2>Subjects we teach</h2>
-                <p className="sub">Find a tutor for any of these.</p>
+                <p className="sub">Subjects currently offered by the center.</p>
                 <div className="chip-list">
-                    {allSubjects.map((s) => <span key={s} className="chip-static">{s}</span>)}
+                    {subjects.map((s) => <span key={s} className="chip-static">{s}</span>)}
+                    {!subjects.length && !subjectsError && <p role="status">Loading subjects...</p>}
+                    {subjectsError && <p role="alert">{subjectsError}</p>}
                 </div>
             </section>
 
@@ -130,9 +140,9 @@ export default function Services() {
 
             <section className="section">
                 <div className="cta glass">
-                    <h2>Find the right tutor today</h2>
-                    <p>Search by subject and book in a few clicks.</p>
-                    <Link to="/tutors" className="btn btn-primary">Browse Tutors</Link>
+                    <h2>Ready to get started?</h2>
+                    <p>Tell us what you want to learn and we will help with the next step.</p>
+                    <Link to="/contact" className="btn btn-primary">Contact the Center</Link>
                 </div>
             </section>
         </Layout>

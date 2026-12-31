@@ -32,12 +32,6 @@ const icons = {
       <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8" />
     </svg>
   ),
-  tutors: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.6M17 14a6 6 0 0 1 4.5 5.8" />
-    </svg>
-  ),
   contact: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -77,7 +71,6 @@ const items = [
   { id: "home", label: "Home", to: "/" },
   { id: "about", label: "About", to: "/about" },
   { id: "services", label: "Services", to: "/services" },
-  { id: "tutors", label: "Tutors", to: "/tutors" },
   { id: "contact", label: "Contact", to: "/contact" },
   { id: "login", label: "Login", to: "/login" },
 ];
@@ -90,7 +83,7 @@ export default function Sidebar({ isAdmin = false }) {
 
   const collapsed = width < COLLAPSE_AT;
   const visibleItems = isAdmin
-    ? [...items, { id: "admin", label: "Admin", to: "/admin" }]
+    ? [...items.filter((item) => item.id !== "login"), { id: "admin", label: "Admin", to: "/admin" }]
     : items;
 
   const startResize = useCallback((e) => {

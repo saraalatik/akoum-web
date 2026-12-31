@@ -62,23 +62,6 @@
 }
 
 
-.home-tutor {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.home-tutor .rating {
-  margin-top: 14px;
-}
-
-.home-tutor .btn {
-  margin-top: auto;
-}
-
-
-
 .home-review {
   display: flex;
   flex-direction: column;
