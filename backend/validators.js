@@ -9,8 +9,8 @@ function usernameError(value) {
 }
 
 function passwordError(value) {
-  if (typeof value !== 'string' || value.length < 12 || Buffer.byteLength(value, 'utf8') > 72) {
-    return 'Password must contain at least 12 characters and no more than 72 UTF-8 bytes.';
+  if (typeof value !== 'string' || value.length < 8 || Buffer.byteLength(value, 'utf8') > 72) {
+    return 'Password must contain at least 8 characters and no more than 72 UTF-8 bytes.';
   }
   return null;
 }

@@ -49,7 +49,7 @@ function promptHidden(label) {
 async function main() {
   const username = (await promptHidden('Admin username: ')).trim();
   const fullName = (await promptHidden('Admin full name: ')).trim();
-  const password = await promptHidden('Admin password (12+ characters): ');
+  const password = await promptHidden('Admin password (8+ characters): ');
   const invalidUsername = usernameError(username);
   if (invalidUsername) throw new Error(invalidUsername);
   if (!fullName || fullName.length > 100) throw new Error('Full name is required and must be at most 100 characters.');

@@ -12,7 +12,8 @@ test('username validation rejects short and whitespace-containing names', () => 
 });
 
 test('password validation enforces minimum length and bcrypt byte limit', () => {
+  assert.equal(passwordError('12345678'), null);
+  assert.notEqual(passwordError('1234567'), null);
   assert.equal(passwordError('correct-horse'), null);
-  assert.notEqual(passwordError('short'), null);
   assert.notEqual(passwordError('😀'.repeat(19)), null);
 });

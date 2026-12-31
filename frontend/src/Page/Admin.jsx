@@ -232,7 +232,7 @@ function RecordForm({ resource, record, values, setValues, choices, onSave, onCa
                     && field.type !== "checkbox"
                   ) || (field.requiredOnCreate && !record)}
                   min={field.min}
-                  minLength={field.type === "password" ? 12 : undefined}
+                  minLength={field.type === "password" ? 8 : undefined}
                   maxLength={field.type === "password" ? 72 : undefined}
                   step={field.step}
                   value={values[field.name]}
@@ -245,7 +245,7 @@ function RecordForm({ resource, record, values, setValues, choices, onSave, onCa
             <p className="admin-form-hint">Leave password blank to keep the current password.</p>
           )}
           {resource === "users" && !record && (
-            <p className="admin-form-hint">Passwords must contain at least 12 characters.</p>
+            <p className="admin-form-hint">Passwords must contain at least 8 characters.</p>
           )}
           <div className="admin-modal-actions">
             <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
