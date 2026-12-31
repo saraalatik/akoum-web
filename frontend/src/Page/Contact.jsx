@@ -141,7 +141,7 @@ export default function Contact() {
                             <label htmlFor="subject">Subject</label>
                             <select id="subject" name="subject" className="input" value={values.subject} onChange={onChange}>
                                 <option>General question</option>
-                                <option>Book a session</option>
+                                <option>Monthly plan</option>
                                 <option>Other</option>
                             </select>
                         </div>

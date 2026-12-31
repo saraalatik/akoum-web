@@ -69,9 +69,8 @@ const steps = [
 ];
 
 const faqs = [
-    { q: "How do I arrange a session?", a: "Contact the center with the subject and schedule you need, and we will help plan your sessions." },
+    { q: "How do I get started with a monthly plan?", a: "Choose your grade's plan and contact the center to discuss subjects and schedule. University pricing is customized to requested subjects." },
     { q: "Where do sessions take place?", a: "Tutoring sessions take place in person at the AKOUM center." },
-    { q: "Can I change or cancel a booking?", a: "Yes. You can manage your sessions from your dashboard after logging in." },
     { q: "Which subjects do you cover?", a: "We cover sciences, languages, math and computer science, with more added as new tutors join." },
 ];
 

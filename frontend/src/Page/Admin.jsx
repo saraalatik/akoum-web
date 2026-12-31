@@ -5,13 +5,13 @@ import "./Admin.css";
 const sections = [
   { label: "Overview" },
   { label: "Users", resource: "users" },
-  { label: "Bookings", resource: "bookings" },
   { label: "Subjects", resource: "subjects" },
   { label: "Grade prices", resource: "grade-prices" },
   { label: "Monthly plans", resource: "monthly-plans" },
   { label: "Payments", resource: "payments" },
   { label: "Expenses", resource: "expenses" },
-  { label: "Student attendance", resource: "attendance" },
+  { label: "Student attendance", resource: "student-attendance" },
+  { label: "Tutors", resource: "tutors" },
   { label: "Tutor attendance", resource: "tutor-attendance" },
   { label: "Messages", resource: "messages" },
 ];
@@ -24,15 +24,6 @@ const fields = {
     { name: "phone", label: "Phone" },
     { name: "role", label: "Role", type: "select", options: ["student", "admin"] },
     { name: "grade", label: "Grade" },
-  ],
-  bookings: [
-    { name: "student_id", label: "Student", type: "select", choices: "students" },
-    { name: "subject_id", label: "Subject", type: "select", choices: "subjects" },
-    { name: "session_date", label: "Session date", type: "date" },
-    { name: "session_time", label: "Session time", type: "time" },
-    { name: "session_type", label: "Session type", type: "select", options: ["In person", "Online"] },
-    { name: "status", label: "Status", type: "select", options: ["pending", "confirmed", "completed", "cancelled"] },
-    { name: "price", label: "Individual session price (USD)", type: "number", min: 0, step: "0.01" },
   ],
   subjects: [
     { name: "name", label: "Subject name", required: true },
@@ -51,7 +42,6 @@ const fields = {
   ],
   payments: [
     { name: "student_id", label: "Student (optional)", type: "select", choices: "students", optional: true },
-    { name: "booking_id", label: "Booking (optional)", type: "select", choices: "bookings", optional: true },
     { name: "amount", label: "Amount (USD)", type: "number", min: 0.01, step: "0.01" },
     { name: "method", label: "Payment method", type: "select", options: ["Cash", "Card", "Transfer"] },
     { name: "paid_on", label: "Payment date", type: "date" },
@@ -63,14 +53,19 @@ const fields = {
     { name: "amount", label: "Amount (USD)", type: "number", min: 0.01, step: "0.01" },
     { name: "spent_on", label: "Expense date", type: "date" },
   ],
-  attendance: [
-    { name: "booking_id", label: "Booking", type: "select", choices: "bookings" },
+  "student-attendance": [
+    { name: "student_id", label: "Student", type: "select", choices: "students" },
+    { name: "attended_on", label: "Date", type: "date" },
     { name: "status", label: "Attendance", type: "select", options: ["present", "absent"] },
   ],
+  tutors: [
+    { name: "name", label: "Tutor name", required: true },
+    { name: "phone", label: "Phone" },
+  ],
   "tutor-attendance": [
-    { name: "tutor_name", label: "Tutor name", required: true },
+    { name: "tutor_id", label: "Tutor", type: "select", choices: "tutors" },
     { name: "attended_on", label: "Date", type: "date" },
-    { name: "status", label: "Attendance", type: "select", options: ["present", "absent", "late", "excused"] },
+    { name: "status", label: "Attendance", type: "select", options: ["present", "absent"] },
     { name: "notes", label: "Notes" },
   ],
   messages: [
@@ -81,10 +76,6 @@ const fields = {
 const columns = {
   users: [
     ["full_name", "Name"], ["username", "Username"], ["role", "Role"], ["phone", "Phone"], ["grade", "Grade"],
-  ],
-  bookings: [
-    ["student_name", "Student"], ["subject", "Subject"], ["session_date", "Date"],
-    ["session_time", "Time"], ["session_type", "Type"], ["status", "Status"], ["price", "Session price (USD)"],
   ],
   subjects: [["name", "Subject"]],
   "grade-prices": [["grade_name", "Grade"], ["monthly_price", "Monthly price (USD)"]],
@@ -98,9 +89,10 @@ const columns = {
   expenses: [
     ["category", "Category"], ["description", "Description"], ["amount", "Amount (USD)"], ["spent_on", "Date"],
   ],
-  attendance: [
-    ["student_name", "Student"], ["subject", "Subject"], ["session_date", "Session date"], ["status", "Attendance"],
+  "student-attendance": [
+    ["student_name", "Student"], ["grade", "Grade"], ["attended_on", "Date"], ["status", "Attendance"],
   ],
+  tutors: [["name", "Tutor"], ["phone", "Phone"]],
   "tutor-attendance": [
     ["tutor_name", "Tutor"], ["attended_on", "Date"], ["status", "Attendance"], ["notes", "Notes"],
   ],
@@ -137,11 +129,7 @@ function initialValues(resource, record) {
         : record[field.name];
     } else if (field.name === "role") {
       values[field.name] = "student";
-    } else if (field.name === "status" && resource === "bookings") {
-      values[field.name] = "pending";
-    } else if (field.name === "status" && resource === "attendance") {
-      values[field.name] = "present";
-    } else if (field.name === "status" && resource === "tutor-attendance") {
+    } else if (field.name === "status" && ["student-attendance", "tutor-attendance"].includes(resource)) {
       values[field.name] = "present";
     } else if (field.name === "payment_status") {
       values[field.name] = "unpaid";
@@ -149,9 +137,11 @@ function initialValues(resource, record) {
       values[field.name] = "In person";
     } else if (field.name === "method") {
       values[field.name] = "Cash";
+    } else if (field.name === "category") {
+      values[field.name] = "Other";
     } else if (field.name === "plan_month") {
       values[field.name] = today().slice(0, 7);
-    } else if (field.name === "paid_on" || field.name === "spent_on" || field.name === "attended_on" || field.name === "session_date") {
+    } else if (field.name === "paid_on" || field.name === "spent_on" || field.name === "attended_on") {
       values[field.name] = today();
     } else if (field.name === "is_read") {
       values[field.name] = false;
@@ -168,19 +158,28 @@ function choiceOptions(field, choices) {
       .filter((user) => user.role === "student")
       .map((user) => [user.id, `${user.full_name} (@${user.username})`]);
   }
-  if (field.choices === "subjects") {
-    return choices.subjects.map((subject) => [subject.id, subject.name]);
-  }
-  if (field.choices === "bookings") {
-    return choices.bookings.map((booking) => [
-      booking.id,
-      `#${booking.id} · ${booking.student_name} · ${booking.subject} · ${booking.session_date}`,
-    ]);
+  if (field.choices === "tutors") {
+    return choices.tutors.map((tutor) => [tutor.id, tutor.name]);
   }
   if (field.choices === "grade-plans") {
     return [...choices.gradePrices.map((price) => [price.grade_name, price.grade_name]), ["University", "University (custom price)"]];
   }
   return (field.options || []).map((option) => [option, option]);
+}
+
+function resourceLabel(resource) {
+  const labels = {
+    users: "user",
+    subjects: "subject",
+    "grade-prices": "grade price",
+    "monthly-plans": "monthly plan",
+    payments: "payment",
+    expenses: "expense",
+    "student-attendance": "student attendance",
+    tutors: "tutor",
+    "tutor-attendance": "tutor attendance",
+  };
+  return labels[resource] || resource.replaceAll("-", " ").replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
 function DataTable({ resource, rows, onEdit, onDelete }) {
@@ -222,7 +221,7 @@ function RecordForm({ resource, record, values, setValues, choices, onSave, onCa
     event.preventDefault();
     const body = { ...values };
     if (resource === "users" && record && !body.password) delete body.password;
-    for (const key of ["student_id", "subject_id", "booking_id"]) {
+    for (const key of ["student_id"]) {
       if (body[key] === "") body[key] = null;
     }
     onSave(body);
@@ -231,7 +230,7 @@ function RecordForm({ resource, record, values, setValues, choices, onSave, onCa
   return (
     <div className="admin-modal-backdrop" role="presentation">
       <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-form-title">
-        <h2 id="admin-form-title">{record ? "Edit" : "Add"} {resource === "tutor-attendance" ? "tutor attendance" : resource.replaceAll("-", " ").replace(/^\w/, (letter) => letter.toUpperCase())}</h2>
+        <h2 id="admin-form-title">{record ? "Edit" : "Add"} {resourceLabel(resource)}</h2>
         <form className="admin-record-form" onSubmit={submit}>
           {error && <p className="admin-error admin-form-error" role="alert">{error}</p>}
           {visibleFields.map((field) => (
@@ -327,7 +326,7 @@ export default function Admin({ user, onLogout }) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [formRecord, setFormRecord] = useState(null);
   const [formValues, setFormValues] = useState({});
-  const [choices, setChoices] = useState({ users: [], subjects: [], bookings: [], gradePrices: [] });
+  const [choices, setChoices] = useState({ users: [], tutors: [], gradePrices: [] });
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -359,19 +358,15 @@ export default function Admin({ user, onLogout }) {
     setFormValues(initialValues(resource, record));
     setFormOpen(false);
     try {
-      const nextChoices = { users: [], subjects: [], bookings: [], gradePrices: [] };
-      if (["bookings", "payments", "monthly-plans"].includes(resource)) {
+      const nextChoices = { users: [], tutors: [], gradePrices: [] };
+      if (["payments", "monthly-plans", "student-attendance"].includes(resource)) {
         nextChoices.users = await api("/admin/users");
-      }
-      if (["bookings"].includes(resource)) {
-        nextChoices.subjects = await api("/admin/subjects");
-      }
-      if (["payments", "attendance"].includes(resource)) {
-        nextChoices.bookings = await api("/admin/bookings");
-        if (resource === "payments") nextChoices.users = await api("/admin/users");
       }
       if (resource === "monthly-plans") {
         nextChoices.gradePrices = await api("/admin/grade-prices");
+      }
+      if (resource === "tutor-attendance") {
+        nextChoices.tutors = await api("/admin/tutors");
       }
       setChoices(nextChoices);
       setFormOpen(true);
@@ -464,7 +459,7 @@ export default function Admin({ user, onLogout }) {
             </div>
             {resource !== "messages" && (
               <button className="btn btn-primary" type="button" onClick={() => openForm()}>
-                Add {resource === "tutor-attendance" ? "attendance" : resource === "users" ? "user" : resource.replaceAll("-", " ").replace(/^\w/, (letter) => letter.toUpperCase())}
+                Add {resourceLabel(resource)}
               </button>
             )}
           </div>
@@ -494,7 +489,8 @@ export default function Admin({ user, onLogout }) {
           </div>
           <div className="admin-counts">
             <article className="admin-stat"><span>Students</span><strong>{summary.counts.students}</strong></article>
-            <article className="admin-stat"><span>Bookings</span><strong>{summary.counts.bookings}</strong></article>
+            <article className="admin-stat"><span>Monthly plans this month</span><strong>{summary.counts.monthly_plans}</strong></article>
+            <article className="admin-stat"><span>Student attendance this month</span><strong>{summary.counts.student_attendance_month}</strong></article>
             <article className="admin-stat"><span>Unread messages</span><strong>{summary.counts.unread_messages}</strong></article>
             <article className="admin-stat"><span>Tutor attendance this month</span><strong>{summary.counts.tutor_attendance_month}</strong></article>
           </div>

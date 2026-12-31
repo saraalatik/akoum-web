@@ -10,24 +10,20 @@ const asyncRoute = (handler) => (req, res, next) => {
 };
 const resources = new Set([
   'users',
-  'bookings',
   'subjects',
   'payments',
   'expenses',
-  'attendance',
+  'student-attendance',
+  'tutors',
   'tutor-attendance',
   'messages',
   'grade-prices',
   'monthly-plans',
 ]);
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
 const categories = ['Salaries', 'Rent', 'Electricity', 'Internet', 'Supplies', 'Maintenance', 'Other'];
 const paymentMethods = ['Cash', 'Card', 'Transfer'];
-const bookingStatuses = ['pending', 'confirmed', 'completed', 'cancelled'];
-const sessionTypes = ['In person', 'Online'];
 const attendanceStatuses = ['present', 'absent'];
-const tutorAttendanceStatuses = ['present', 'absent', 'late', 'excused'];
 const universityGrade = 'University';
 
 class HttpError extends Error {
@@ -98,13 +94,6 @@ function enumValue(value, allowed, label) {
   return value;
 }
 
-function validTime(value) {
-  if (typeof value !== 'string' || !timePattern.test(value)) {
-    throw new HttpError(400, 'Session time is invalid.');
-  }
-  return value;
-}
-
 function usernameValue(value) {
   const username = requiredText(value, 'Username', 50);
   const error = usernameError(username);
@@ -134,34 +123,30 @@ async function listRecords(resource) {
     users: `
       SELECT id, full_name, username, phone, role, grade, created_at
       FROM users ORDER BY id DESC`,
-    bookings: `
-      SELECT b.id, b.student_id, u.full_name AS student_name, b.subject_id,
-             s.name AS subject, b.session_date, b.session_time, b.session_type,
-             b.status, b.price, b.created_at
-      FROM bookings b
-      JOIN users u ON u.id = b.student_id
-      JOIN subjects s ON s.id = b.subject_id
-      ORDER BY b.session_date DESC, b.session_time DESC`,
     subjects: 'SELECT id, name FROM subjects ORDER BY name',
     payments: `
-      SELECT p.id, p.student_id, u.full_name AS student_name, p.booking_id,
+      SELECT p.id, p.student_id, u.full_name AS student_name,
              p.amount, p.method, p.paid_on, p.note
       FROM payments p LEFT JOIN users u ON u.id = p.student_id
       ORDER BY p.paid_on DESC, p.id DESC`,
     expenses: `
       SELECT id, category, description, amount, spent_on
       FROM expenses ORDER BY spent_on DESC, id DESC`,
-    attendance: `
-      SELECT a.booking_id AS id, a.booking_id, a.status, a.marked_at,
-             u.full_name AS student_name, s.name AS subject, b.session_date
-      FROM attendance a
-      JOIN bookings b ON b.id = a.booking_id
-      JOIN users u ON u.id = b.student_id
-      JOIN subjects s ON s.id = b.subject_id
-      ORDER BY b.session_date DESC`,
+    'student-attendance': `
+      SELECT a.id, a.student_id, u.full_name AS student_name, u.grade,
+             a.attended_on, a.status, a.marked_at
+      FROM student_daily_attendance a
+      JOIN users u ON u.id = a.student_id
+      ORDER BY a.attended_on DESC, a.id DESC`,
+    tutors: `
+      SELECT id, name, phone, created_at
+      FROM center_tutors ORDER BY name`,
     'tutor-attendance': `
-      SELECT id, tutor_name, attended_on, status, notes, created_at
-      FROM tutor_attendance ORDER BY attended_on DESC, id DESC`,
+      SELECT a.id, a.tutor_id, t.name AS tutor_name, a.attended_on,
+             a.status, a.notes, a.marked_at
+      FROM tutor_daily_attendance a
+      JOIN center_tutors t ON t.id = a.tutor_id
+      ORDER BY a.attended_on DESC, a.id DESC`,
     messages: `
       SELECT id, name, email, subject, message, is_read, created_at
       FROM messages ORDER BY created_at DESC`,
@@ -202,43 +187,21 @@ async function createRecord(resource, body) {
     );
     return result.insertId;
   }
-  if (resource === 'bookings') {
-    const studentId = positiveId(body.student_id, 'Student');
-    const subjectId = positiveId(body.subject_id, 'Subject');
-    const sessionDate = validDate(body.session_date, 'Session date');
-    const sessionTime = validTime(body.session_time);
-    const sessionType = enumValue(body.session_type, sessionTypes, 'Session type');
-    const status = enumValue(body.status, bookingStatuses, 'Booking status');
-    const price = amountValue(body.price, 'Price', true, 999999.99);
-    const [students] = await pool.execute(
-      "SELECT id FROM users WHERE id = ? AND role = 'student'",
-      [studentId],
-    );
-    if (!students.length) throw new HttpError(400, 'Choose an existing student account.');
-    const [result] = await pool.execute(
-      `INSERT INTO bookings
-        (student_id, subject_id, session_date, session_time, session_type, status, price)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [studentId, subjectId, sessionDate, sessionTime, sessionType, status, price],
-    );
-    return result.insertId;
-  }
   if (resource === 'payments') {
     const studentId = optionalId(body.student_id, 'Student');
     if (studentId) await assertStudent(studentId);
-    const bookingId = optionalId(body.booking_id, 'Booking');
     const amount = amountValue(body.amount, 'Amount');
     const method = enumValue(body.method, paymentMethods, 'Payment method');
     const paidOn = validDate(body.paid_on, 'Payment date');
     const note = optionalText(body.note, 'Note', 200);
     const [result] = await pool.execute(
-      'INSERT INTO payments (student_id, booking_id, amount, method, paid_on, note) VALUES (?, ?, ?, ?, ?, ?)',
-      [studentId, bookingId, amount, method, paidOn, note],
+      'INSERT INTO payments (student_id, amount, method, paid_on, note) VALUES (?, ?, ?, ?, ?)',
+      [studentId, amount, method, paidOn, note],
     );
     return result.insertId;
   }
   if (resource === 'expenses') {
-    const category = enumValue(body.category, categories, 'Expense category');
+    const category = enumValue(body.category || 'Other', categories, 'Expense category');
     const description = requiredText(body.description, 'Description', 200);
     const amount = amountValue(body.amount, 'Amount');
     const spentOn = validDate(body.spent_on, 'Expense date');
@@ -248,24 +211,35 @@ async function createRecord(resource, body) {
     );
     return result.insertId;
   }
-  if (resource === 'attendance') {
-    const bookingId = positiveId(body.booking_id, 'Booking');
+  if (resource === 'student-attendance') {
+    const studentId = positiveId(body.student_id, 'Student');
+    await assertStudent(studentId);
+    const attendedOn = validDate(body.attended_on, 'Attendance date');
     const status = enumValue(body.status, attendanceStatuses, 'Attendance status');
-    await pool.execute(
-      `INSERT INTO attendance (booking_id, status) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE status = VALUES(status), marked_at = CURRENT_TIMESTAMP`,
-      [bookingId, status],
+    const [result] = await pool.execute(
+      'INSERT INTO student_daily_attendance (student_id, attended_on, status) VALUES (?, ?, ?)',
+      [studentId, attendedOn, status],
     );
-    return bookingId;
+    return result.insertId;
+  }
+  if (resource === 'tutors') {
+    const name = requiredText(body.name, 'Tutor name', 100);
+    const phone = optionalText(body.phone, 'Phone', 20);
+    const [result] = await pool.execute(
+      'INSERT INTO center_tutors (name, phone) VALUES (?, ?)',
+      [name, phone],
+    );
+    return result.insertId;
   }
   if (resource === 'tutor-attendance') {
-    const tutorName = requiredText(body.tutor_name, 'Tutor name', 100);
+    const tutorId = positiveId(body.tutor_id, 'Tutor');
+    await assertTutor(tutorId);
     const attendedOn = validDate(body.attended_on, 'Attendance date');
-    const status = enumValue(body.status, tutorAttendanceStatuses, 'Attendance status');
+    const status = enumValue(body.status, attendanceStatuses, 'Attendance status');
     const notes = optionalText(body.notes, 'Notes', 200);
     const [result] = await pool.execute(
-      'INSERT INTO tutor_attendance (tutor_name, attended_on, status, notes) VALUES (?, ?, ?, ?)',
-      [tutorName, attendedOn, status, notes],
+      'INSERT INTO tutor_daily_attendance (tutor_id, attended_on, status, notes) VALUES (?, ?, ?, ?)',
+      [tutorId, attendedOn, status, notes],
     );
     return result.insertId;
   }
@@ -331,44 +305,22 @@ async function updateRecord(resource, req) {
     await ensureUpdated(result, 'subjects', 'id', id, 'Subject');
     return;
   }
-  if (resource === 'bookings') {
-    const studentId = positiveId(body.student_id, 'Student');
-    const subjectId = positiveId(body.subject_id, 'Subject');
-    const sessionDate = validDate(body.session_date, 'Session date');
-    const sessionTime = validTime(body.session_time);
-    const sessionType = enumValue(body.session_type, sessionTypes, 'Session type');
-    const status = enumValue(body.status, bookingStatuses, 'Booking status');
-    const price = amountValue(body.price, 'Price', true, 999999.99);
-    const [students] = await pool.execute(
-      "SELECT id FROM users WHERE id = ? AND role = 'student'",
-      [studentId],
-    );
-    if (!students.length) throw new HttpError(400, 'Choose an existing student account.');
-    const [result] = await pool.execute(
-      `UPDATE bookings SET student_id = ?, subject_id = ?, session_date = ?, session_time = ?,
-       session_type = ?, status = ?, price = ? WHERE id = ?`,
-      [studentId, subjectId, sessionDate, sessionTime, sessionType, status, price, id],
-    );
-    await ensureUpdated(result, 'bookings', 'id', id, 'Booking');
-    return;
-  }
   if (resource === 'payments') {
     const studentId = optionalId(body.student_id, 'Student');
     if (studentId) await assertStudent(studentId);
-    const bookingId = optionalId(body.booking_id, 'Booking');
     const amount = amountValue(body.amount, 'Amount');
     const method = enumValue(body.method, paymentMethods, 'Payment method');
     const paidOn = validDate(body.paid_on, 'Payment date');
     const note = optionalText(body.note, 'Note', 200);
     const [result] = await pool.execute(
-      'UPDATE payments SET student_id = ?, booking_id = ?, amount = ?, method = ?, paid_on = ?, note = ? WHERE id = ?',
-      [studentId, bookingId, amount, method, paidOn, note, id],
+      'UPDATE payments SET student_id = ?, amount = ?, method = ?, paid_on = ?, note = ? WHERE id = ?',
+      [studentId, amount, method, paidOn, note, id],
     );
     await ensureUpdated(result, 'payments', 'id', id, 'Payment');
     return;
   }
   if (resource === 'expenses') {
-    const category = enumValue(body.category, categories, 'Expense category');
+    const category = enumValue(body.category || 'Other', categories, 'Expense category');
     const description = requiredText(body.description, 'Description', 200);
     const amount = amountValue(body.amount, 'Amount');
     const spentOn = validDate(body.spent_on, 'Expense date');
@@ -379,26 +331,36 @@ async function updateRecord(resource, req) {
     await ensureUpdated(result, 'expenses', 'id', id, 'Expense');
     return;
   }
-  if (resource === 'attendance') {
-    const bookingId = positiveId(body.booking_id, 'Booking');
+  if (resource === 'student-attendance') {
+    const studentId = positiveId(body.student_id, 'Student');
+    await assertStudent(studentId);
+    const attendedOn = validDate(body.attended_on, 'Attendance date');
     const status = enumValue(body.status, attendanceStatuses, 'Attendance status');
-    await pool.execute(
-      `INSERT INTO attendance (booking_id, status) VALUES (?, ?)
-       ON DUPLICATE KEY UPDATE status = VALUES(status), marked_at = CURRENT_TIMESTAMP`,
-      [bookingId, status],
+    const [result] = await pool.execute(
+      'UPDATE student_daily_attendance SET student_id = ?, attended_on = ?, status = ? WHERE id = ?',
+      [studentId, attendedOn, status, id],
     );
+    await ensureUpdated(result, 'student_daily_attendance', 'id', id, 'Student attendance record');
+    return;
+  }
+  if (resource === 'tutors') {
+    const name = requiredText(body.name, 'Tutor name', 100);
+    const phone = optionalText(body.phone, 'Phone', 20);
+    const [result] = await pool.execute('UPDATE center_tutors SET name = ?, phone = ? WHERE id = ?', [name, phone, id]);
+    await ensureUpdated(result, 'center_tutors', 'id', id, 'Tutor');
     return;
   }
   if (resource === 'tutor-attendance') {
-    const tutorName = requiredText(body.tutor_name, 'Tutor name', 100);
+    const tutorId = positiveId(body.tutor_id, 'Tutor');
+    await assertTutor(tutorId);
     const attendedOn = validDate(body.attended_on, 'Attendance date');
-    const status = enumValue(body.status, tutorAttendanceStatuses, 'Attendance status');
+    const status = enumValue(body.status, attendanceStatuses, 'Attendance status');
     const notes = optionalText(body.notes, 'Notes', 200);
     const [result] = await pool.execute(
-      'UPDATE tutor_attendance SET tutor_name = ?, attended_on = ?, status = ?, notes = ? WHERE id = ?',
-      [tutorName, attendedOn, status, notes, id],
+      'UPDATE tutor_daily_attendance SET tutor_id = ?, attended_on = ?, status = ?, notes = ? WHERE id = ?',
+      [tutorId, attendedOn, status, notes, id],
     );
-    await ensureUpdated(result, 'tutor_attendance', 'id', id, 'Tutor attendance record');
+    await ensureUpdated(result, 'tutor_daily_attendance', 'id', id, 'Tutor attendance record');
     return;
   }
   if (resource === 'messages') {
@@ -448,6 +410,11 @@ async function assertStudent(studentId) {
   if (!students.length) throw new HttpError(400, 'Choose an existing student account.');
 }
 
+async function assertTutor(tutorId) {
+  const [tutors] = await pool.execute('SELECT id FROM center_tutors WHERE id = ?', [tutorId]);
+  if (!tutors.length) throw new HttpError(400, 'Choose an existing tutor.');
+}
+
 async function monthlyPlanValues(body) {
   const studentId = positiveId(body.student_id, 'Student');
   await assertStudent(studentId);
@@ -476,12 +443,12 @@ async function deleteRecord(resource, req) {
   const id = recordId(req);
   const tables = {
     subjects: ['subjects', 'id'],
-    bookings: ['bookings', 'id'],
     payments: ['payments', 'id'],
     expenses: ['expenses', 'id'],
-    'tutor-attendance': ['tutor_attendance', 'id'],
+    'student-attendance': ['student_daily_attendance', 'id'],
+    tutors: ['center_tutors', 'id'],
+    'tutor-attendance': ['tutor_daily_attendance', 'id'],
     messages: ['messages', 'id'],
-    attendance: ['attendance', 'booking_id'],
     'grade-prices': ['monthly_grade_prices', 'id'],
     'monthly-plans': ['student_monthly_plans', 'id'],
   };
@@ -520,9 +487,12 @@ router.get('/summary', asyncRoute(async (req, res) => {
   const [counts] = await pool.execute(`
     SELECT
       (SELECT COUNT(*) FROM users WHERE role = 'student') AS students,
-      (SELECT COUNT(*) FROM bookings) AS bookings,
+      (SELECT COUNT(*) FROM student_monthly_plans
+       WHERE plan_month = DATE_FORMAT(CURRENT_DATE, '%Y-%m-01')) AS monthly_plans,
+      (SELECT COUNT(*) FROM student_daily_attendance
+       WHERE attended_on >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01') AND attended_on <= CURRENT_DATE) AS student_attendance_month,
       (SELECT COUNT(*) FROM messages WHERE is_read = FALSE) AS unread_messages,
-      (SELECT COUNT(*) FROM tutor_attendance
+      (SELECT COUNT(*) FROM tutor_daily_attendance
        WHERE attended_on >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01') AND attended_on <= CURRENT_DATE) AS tutor_attendance_month
   `);
   const month = {

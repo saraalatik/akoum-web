@@ -6,10 +6,12 @@ CREATE DATABASE IF NOT EXISTS akoum_db CHARACTER SET utf8mb4 COLLATE utf8mb4_uni
 
 USE akoum_db;
 
--- tutor tables from the earlier version are removed too
+-- Remove old and current tables for a clean development install.
 DROP VIEW IF EXISTS tutor_overview;
 
-DROP TABLE IF EXISTS student_monthly_plans,
+DROP TABLE IF EXISTS tutor_daily_attendance,
+student_daily_attendance,
+student_monthly_plans,
 monthly_grade_prices,
 tutor_attendance,
 attendance,
@@ -21,6 +23,7 @@ bookings,
 messages,
 tutor_slots,
 tutor_subjects,
+center_tutors,
 tutors,
 subjects,
 users;
@@ -78,66 +81,49 @@ VALUES
     ('Grade 11', 200),
     ('Grade 12', 220);
 
+CREATE TABLE student_daily_attendance (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    student_id INT UNSIGNED NOT NULL,
+    attended_on DATE NOT NULL,
+    status ENUM('present', 'absent') NOT NULL,
+    marked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_student_attendance_date (student_id, attended_on),
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
 CREATE TABLE subjects (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(60) NOT NULL UNIQUE
 ) ENGINE = InnoDB;
 
-CREATE TABLE bookings (
+CREATE TABLE center_tutors (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    student_id INT UNSIGNED NOT NULL,
-    subject_id INT UNSIGNED NOT NULL,
-    session_date DATE NOT NULL,
-    session_time TIME NOT NULL,
-    session_type ENUM('In person', 'Online') NOT NULL DEFAULT 'In person',
-    status ENUM('pending', 'confirmed', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
-    price DECIMAL(8, 2) NOT NULL DEFAULT 0,
-    -- price for an individually booked session
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    -- NULL when cancelled, so the same time can be booked again
-    slot_taken TINYINT AS (IF(status = 'cancelled', NULL, 1)) STORED,
-    UNIQUE KEY uq_student_slot (
-        student_id,
-        session_date,
-        session_time,
-        slot_taken
-    ),
-    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE RESTRICT
-) ENGINE = InnoDB;
-
-CREATE TABLE attendance (
-    booking_id INT UNSIGNED PRIMARY KEY,
-    status ENUM('present', 'absent') NOT NULL,
-    marked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
-) ENGINE = InnoDB;
-
-CREATE TABLE tutor_attendance (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    tutor_name VARCHAR(100) NOT NULL,
-    attended_on DATE NOT NULL,
-    status ENUM('present', 'absent', 'late', 'excused') NOT NULL,
-    notes VARCHAR(200) NULL,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    phone VARCHAR(20) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE = InnoDB;
 
--- Money coming in. Kept even if the student or booking is deleted.
+CREATE TABLE tutor_daily_attendance (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tutor_id INT UNSIGNED NOT NULL,
+    attended_on DATE NOT NULL,
+    status ENUM('present', 'absent') NOT NULL,
+    notes VARCHAR(200) NULL,
+    marked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_tutor_attendance_date (tutor_id, attended_on),
+    FOREIGN KEY (tutor_id) REFERENCES center_tutors(id) ON DELETE RESTRICT
+) ENGINE = InnoDB;
+
+-- Money coming in. Kept even if the student is deleted.
 CREATE TABLE payments (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     student_id INT UNSIGNED NULL,
-    booking_id INT UNSIGNED NULL,
     amount DECIMAL(10, 2) NOT NULL,
     method ENUM('Cash', 'Card', 'Transfer') NOT NULL DEFAULT 'Cash',
     paid_on DATE NOT NULL,
     note VARCHAR(200) NULL,
     CONSTRAINT chk_payment CHECK (amount > 0),
-    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE
-    SET
-        NULL,
-        FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE
-    SET
-        NULL
+    FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE = InnoDB;
 
 -- Money going out
@@ -162,7 +148,7 @@ CREATE TABLE messages (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL,
-    subject ENUM('General question', 'Book a session', 'Other') NOT NULL DEFAULT 'General question',
+    subject ENUM('General question', 'Monthly plan', 'Book a session', 'Other') NOT NULL DEFAULT 'General question',
     message VARCHAR(500) NOT NULL,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

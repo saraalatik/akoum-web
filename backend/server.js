@@ -101,7 +101,7 @@ app.post('/api/messages', async (req, res, next) => {
     const cleanName = typeof name === 'string' ? name.trim() : '';
     const cleanEmail = typeof email === 'string' ? email.trim() : '';
     const cleanMessage = typeof message === 'string' ? message.trim() : '';
-    const validSubjects = ['General question', 'Book a session', 'Other'];
+    const validSubjects = ['General question', 'Monthly plan', 'Book a session', 'Other'];
     if (cleanName.length < 2 || cleanName.length > 100) {
       return res.status(400).json({ error: 'Please enter a name between 2 and 100 characters.' });
     }
@@ -132,7 +132,13 @@ app.use((error, req, res, next) => {
     if (error.sqlMessage && error.sqlMessage.includes('uq_student_plan_month')) {
       return res.status(409).json({ error: 'This student already has a plan for that month.' });
     }
-    return res.status(409).json({ error: 'That username or subject already exists.' });
+    if (error.sqlMessage && (
+      error.sqlMessage.includes('uq_student_attendance_date')
+      || error.sqlMessage.includes('uq_tutor_attendance_date')
+    )) {
+      return res.status(409).json({ error: 'An attendance record already exists for that person and date.' });
+    }
+    return res.status(409).json({ error: 'A record with the same unique value already exists.' });
   }
   if (error.code === 'ER_NO_REFERENCED_ROW_2' || error.code === 'ER_ROW_IS_REFERENCED_2') {
     return res.status(409).json({ error: 'This record is still used by another record.' });

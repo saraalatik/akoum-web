@@ -30,8 +30,8 @@ const steps = [
     },
     {
         number: "02",
-        title: "Book a session",
-        text: "Choose a date and time that fits your schedule.",
+        title: "Choose a monthly plan",
+        text: "Select the plan for your grade and let us know which subjects you need.",
     },
     {
         number: "03",
@@ -48,7 +48,7 @@ const feedback = [
     },
     {
         name: "Ahmad T.",
-        text: "Booking was easy and the sessions worked perfectly. I felt prepared for my exams.",
+        text: "The monthly plan helped me get support in all the subjects I needed.",
         rating: 5,
     },
     {
