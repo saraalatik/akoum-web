@@ -129,11 +129,11 @@ app.use((error, req, res, next) => {
   });
 });
 
-const port = Number(process.env.PORT || 4000);
+const port = Number(process.env.PORT || 5000);
 pool.getConnection()
   .then((connection) => {
     connection.release();
-    app.listen(port, () => console.log(`AKOUM API listening on http://127.0.0.1:${port}`));
+    app.listen(port, () => console.log(`AKOUM API listening on http://localhost:${port}`));
   })
   .catch((error) => {
     console.error('Could not connect to MySQL. Check that XAMPP MySQL is running and backend/.env matches it.');

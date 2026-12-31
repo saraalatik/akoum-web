@@ -55,7 +55,7 @@ npm install
 npm run dev
 ```
 
-Vite proxies `/api` requests to the backend at `http://127.0.0.1:4000`. Leave the backend running while using the website.
+Vite runs the website at `http://localhost:5173` and proxies `/api` requests to the backend at `http://localhost:5000`. Leave the backend running while using the website.
 
 ## Admin features
 
