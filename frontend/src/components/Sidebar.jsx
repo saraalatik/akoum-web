@@ -141,7 +141,7 @@ return (
       <div className="sidebar-inner">
         <header className="sidebar-header">
           <img
-            src="/akoum-logo.png"
+            src={`${import.meta.env.BASE_URL}akoum-logo.png`}
             alt="Akoum Tutoring Center"
             className="brand-logo"
           />
