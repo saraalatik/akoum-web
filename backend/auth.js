@@ -9,7 +9,7 @@ const cookieOptions = {
   path: '/api',
 };
 
-async function requireAdmin(req, res, next) {
+async function requireAuth(req, res, next) {
   try {
     const token = req.cookies[cookieName];
     if (!token) {
@@ -25,8 +25,8 @@ async function requireAdmin(req, res, next) {
       [Number(payload.sub)],
     );
     const user = users[0];
-    if (!user || user.role !== 'admin') {
-      return res.status(401).json({ error: 'Please sign in as an administrator.' });
+      if (!user) {
+      return res.status(401).json({ error: 'Please sign in.' });
     }
 
     req.user = user;
@@ -39,4 +39,10 @@ async function requireAdmin(req, res, next) {
   }
 }
 
-module.exports = { cookieName, cookieOptions, requireAdmin };
+const requireRole = (role) => (req, res, next) => {
+  if (req.user.role !== role) return res.status(403).json({ error: 'You do not have access to this.' });
+  return next();
+};
+const requireAdmin = [requireAuth, requireRole('admin')];
+
+module.exports = { cookieName, cookieOptions, requireAuth, requireAdmin, requireRole };

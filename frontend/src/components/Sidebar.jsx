@@ -75,16 +75,18 @@ const items = [
   { id: "login", label: "Login", to: "/login" },
 ];
 
-export default function Sidebar({ isAdmin = false }) {
+export default function Sidebar({ isAdmin = false, isStudent = false }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [width, setWidth] = useState(MAX_WIDTH);
   const [dragging, setDragging] = useState(false);
   const sidebarRef = useRef(null);
 
   const collapsed = width < COLLAPSE_AT;
-  const visibleItems = isAdmin
+    const visibleItems = isAdmin
     ? [...items.filter((item) => item.id !== "login"), { id: "admin", label: "Admin", to: "/admin" }]
-    : items;
+    : isStudent
+      ? [...items.filter((item) => item.id !== "login"), { id: "admin", label: "My dashboard", to: "/dashboard" }]
+      : items;
 
   const startResize = useCallback((e) => {
     e.preventDefault();

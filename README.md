@@ -60,6 +60,7 @@ cd akoum-web
 
 ### 3. Set Up the Backend
 
+
 ```bash
 cd backend
 npm install
@@ -69,6 +70,10 @@ Create a `.env` file using `.env.example` and configure your database credential
 
 Start the backend:
 
+Create the admin account:
+```bash
+npm run create-admin
+```
 ```bash
 npm start
 ```

@@ -1,7 +1,8 @@
-import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { useEffect, useState } from "react";
-import Sidebar from "./compents/Sidebar.jsx";
-import Layout from "./compents/Layout.jsx";
+import Dashboard from "./Page/Dashboard.jsx";
+import Sidebar from "./components/Sidebar.jsx";
+import Layout from "./components/Layout.jsx";
 import Admin from "./Page/Admin.jsx";
 import About from "./Page/About.jsx";
 import Contact from "./Page/Contact.jsx";
@@ -22,41 +23,44 @@ function NotFound() {
 }
 
 function Login({ onLogin, authError }) {
-  const navigate = useNavigate();
+  const [isSignup, setIsSignup] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   return (
     <section className="panel glass login-page">
-      <span className="pill">Administrator access</span>
-      <h1>Login</h1>
-      <p>Sign in with your administrator username and password.</p>
+      <h1>{isSignup ? "Sign up" : "Login"}</h1>
+      <p>{isSignup ? "Create your student account." : "Sign in with your username and password."}</p>
       <form
         className="login-form"
         onSubmit={async (event) => {
           event.preventDefault();
           setError("");
           setIsSubmitting(true);
-          const form = new FormData(event.currentTarget);
+          const body = Object.fromEntries(new FormData(event.currentTarget));
           try {
-            await onLogin({
-              username: form.get("username"),
-              password: form.get("password"),
-            });
-            navigate("/admin");
+            await onLogin(isSignup ? "/auth/signup" : "/auth/login", body);
           } catch (loginError) {
             setError(loginError.message);
-          } finally {
             setIsSubmitting(false);
           }
         }}
       >
+        {isSignup && (
+          <>
+            <label htmlFor="full-name">Full name</label>
+            <input id="full-name" name="full_name" minLength={2} autoComplete="name" required />
+          </>
+        )}
         <label htmlFor="login-username">Username</label>
         <input id="login-username" name="username" type="text" autoComplete="username" required />
         <label htmlFor="login-password">Password</label>
-        <input id="login-password" name="password" type="password" autoComplete="current-password" required />
+        <input id="login-password" name="password" type="password" minLength={isSignup ? 8 : undefined} required />
         <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-          {isSubmitting ? "Signing in..." : "Sign in"}
+          {isSubmitting ? "Please wait..." : isSignup ? "Create account" : "Sign in"}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => { setIsSignup(!isSignup); setError(""); }}>
+          {isSignup ? "I already have an account" : "Create a student account"}
         </button>
         {(error || authError) && <p className="login-message" role="alert">{error || authError}</p>}
       </form>
@@ -90,10 +94,10 @@ export default function App() {
       .finally(() => setAuthLoading(false));
   }, []);
 
-  const handleLogin = async (credentials) => {
-    const { user: signedInUser } = await api("/auth/login", {
+  const handleLogin = async (path, body) => {
+    const { user: signedInUser } = await api(path, {
       method: "POST",
-      body: JSON.stringify(credentials),
+      body: JSON.stringify(body),
     });
     setUser(signedInUser);
     setAuthError("");
@@ -106,7 +110,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Sidebar isAdmin={user?.role === "admin"} />
+      <Sidebar isAdmin={user?.role === "admin"} isStudent={user?.role === "student"} />
       <main className="content">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -117,7 +121,7 @@ export default function App() {
             path="/login"
             element={
               user
-                ? <Navigate to="/admin" replace />
+                ? <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />
                 : <Layout><Login onLogin={handleLogin} authError={authError} /></Layout>
             }
           />
@@ -131,6 +135,16 @@ export default function App() {
                   : <Navigate to="/login" replace />
             }
           />
+          <Route
+  path="/dashboard"
+  element={
+    authLoading
+      ? <Layout><p role="status">Loading...</p></Layout>
+      : user?.role === "student"
+        ? <Layout><Dashboard user={user} onLogout={handleLogout} /></Layout>
+        : <Navigate to="/login" replace />
+  }
+/>
           <Route path="*" element={<Layout><NotFound /></Layout>} />
         </Routes>
       </main>

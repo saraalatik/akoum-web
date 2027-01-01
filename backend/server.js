@@ -8,7 +8,8 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('./db');
 const adminRoutes = require('./adminRoutes');
-const { cookieName, cookieOptions, requireAdmin } = require('./auth');
+const { cookieName, cookieOptions, requireAuth, requireRole } = require('./auth');
+const { usernameError, passwordError } = require('./validators');
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || process.env.JWT_SECRET.includes('generate-a-long')) {
   throw new Error('Set JWT_SECRET to a locally generated random value of at least 32 characters in backend/.env.');
@@ -58,6 +59,40 @@ app.get('/api/grade-prices', async (req, res, next) => {
   }
 });
 
+function startSession(res, user) {
+  const token = jwt.sign(
+    { sub: String(user.id) },
+    process.env.JWT_SECRET,
+    { algorithm: 'HS256', expiresIn: '8h', issuer: 'akoum-admin' },
+  );
+  res.cookie(cookieName, token, { ...cookieOptions, maxAge: 8 * 60 * 60 * 1000 });
+}
+
+// Signup always creates a student, never an admin
+app.post('/api/auth/signup', loginLimiter, async (req, res, next) => {
+  try {
+    const fullName = typeof req.body.full_name === 'string' ? req.body.full_name.trim() : '';
+    const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
+    const { password } = req.body;
+    if (fullName.length < 2 || fullName.length > 100) {
+      return res.status(400).json({ error: 'Full name must be 2 to 100 characters.' });
+    }
+    const invalid = usernameError(username) || passwordError(password);
+    if (invalid) return res.status(400).json({ error: invalid });
+
+    const hash = await bcrypt.hash(password, 12);
+    const [result] = await pool.execute(
+      "INSERT INTO users (full_name, username, password_hash, role) VALUES (?, ?, ?, 'student')",
+      [fullName, username, hash],
+    );
+    const user = { id: result.insertId, username, full_name: fullName, role: 'student' };
+    startSession(res, user);
+    return res.status(201).json({ user });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 app.post('/api/auth/login', loginLimiter, async (req, res, next) => {
   try {
     const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
@@ -70,16 +105,9 @@ app.post('/api/auth/login', loginLimiter, async (req, res, next) => {
     );
     const user = users[0];
     const passwordMatches = user ? await bcrypt.compare(password, user.password_hash) : false;
-    if (!user || !passwordMatches || user.role !== 'admin') {
-      return res.status(401).json({ error: 'Invalid administrator username or password.' });
-    }
+    if (!passwordMatches) return res.status(401).json({ error: 'Wrong username or password.' });
 
-    const token = jwt.sign(
-      { sub: String(user.id) },
-      process.env.JWT_SECRET,
-      { algorithm: 'HS256', expiresIn: '8h', issuer: 'akoum-admin' },
-    );
-    res.cookie(cookieName, token, { ...cookieOptions, maxAge: 8 * 60 * 60 * 1000 });
+    startSession(res, user);
     return res.json({
       user: { id: user.id, username: user.username, full_name: user.full_name, role: user.role },
     });
@@ -93,7 +121,7 @@ app.post('/api/auth/logout', (req, res) => {
   res.sendStatus(204);
 });
 
-app.get('/api/auth/me', requireAdmin, (req, res) => res.json({ user: req.user }));
+app.get('/api/auth/me', requireAuth, (req, res) => res.json({ user: req.user }));
 
 app.post('/api/messages', async (req, res, next) => {
   try {
@@ -119,6 +147,25 @@ app.post('/api/messages', async (req, res, next) => {
       [cleanName, cleanEmail, subject, cleanMessage],
     );
     return res.status(201).json({ message: 'Your message has been sent.' });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// A student can only read his or her own records
+app.get('/api/my/records', requireAuth, requireRole('student'), async (req, res, next) => {
+  try {
+    const [plans] = await pool.execute(
+      `SELECT id, plan_month, grade_name, monthly_price, payment_status
+       FROM student_monthly_plans WHERE student_id = ? ORDER BY plan_month DESC`,
+      [req.user.id],
+    );
+    const [attendance] = await pool.execute(
+      `SELECT id, attended_on, status FROM student_daily_attendance
+       WHERE student_id = ? ORDER BY attended_on DESC`,
+      [req.user.id],
+    );
+    return res.json({ plans, attendance });
   } catch (error) {
     return next(error);
   }
