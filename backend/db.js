@@ -8,7 +8,7 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'akoum_db',
   ...(process.env.DB_SSL === 'true'
-    ? { ssl: { rejectUnauthorized: false } }
+    ? { ssl: { rejectUnauthorized: true } }
     : {}),
   waitForConnections: true,
   connectionLimit: 10,
