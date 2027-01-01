@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Layout from "../compents/Layout.jsx";
+import Layout from "../components/Layout.jsx";
 import { api } from "../api.js";
 
 const css = `

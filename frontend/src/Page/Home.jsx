@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import Layout from "../compents/Layout.jsx";
+import Layout from "../components/Layout.jsx";
 import "./Home.css";
 
 const stats = [

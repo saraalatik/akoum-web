@@ -105,5 +105,29 @@ The AKOUM Tutoring Center Management System aims to simplify the daily managemen
 ## Future Improvements
 
 - Student registration and student-specific dashboard.
-- Online deployment.
 - Additional reporting and notification features.
+
+## Deployment
+
+### Frontend: GitHub Pages
+
+The repository includes a GitHub Actions workflow that builds `frontend/` and publishes it to GitHub Pages.
+
+1. In GitHub, open **Settings > Pages** and set **Source** to **GitHub Actions**.
+2. Add a repository Actions variable named `VITE_API_URL` containing the public backend URL, such as `https://akoum-api.onrender.com`.
+3. Push the `main` branch. The workflow will publish the site at `https://saraalatik.github.io/akoum-web/`.
+
+### Backend: Render or Railway
+
+Deploy `backend/` as the application root. Configure these environment variables:
+
+- `NODE_ENV=production`
+- `JWT_SECRET` - a random secret of at least 32 characters
+- `FRONTEND_ORIGIN=https://saraalatik.github.io`
+- `DB_HOST`
+- `DB_PORT`
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_NAME`
+
+Import `database/akoum_db.sql` and any additional migration SQL files into the hosted MySQL database. Render's blueprint is available in `render.yaml`; Railway can deploy the `backend/` directory using `backend/railway.toml`.

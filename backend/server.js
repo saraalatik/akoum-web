@@ -18,8 +18,15 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || process.env
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 app.use(cors({
-  origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error('Origin is not allowed by CORS.'));
+  },
   credentials: true,
 }));
 app.use(express.json({ limit: '32kb' }));
