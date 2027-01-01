@@ -92,11 +92,15 @@ Open the local URL shown by Vite in your browser.
 
 ## Screenshots
 
-Add screenshots of the application here, such as:
-- Home page
-- Login page
-- Admin dashboard
-- Student and tutor management pages
+Screenshots of the deployed home page:
+
+### Desktop
+
+![AKOUM home page on desktop](screenshots/home-desktop.png)
+
+### Mobile
+
+![AKOUM home page on mobile](screenshots/home-mobile.png)
 
 ## Conclusion
 
