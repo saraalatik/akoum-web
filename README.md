@@ -57,6 +57,7 @@ cd akoum-web
 - Install and start MySQL.
 - Import `database/akoum_db.sql`.
 - Make sure the database is named `akoum_db`.
+- Optional: run `database/demo_seed.sql` to add fictional demo tutors and students. Re-running it does not overwrite existing records. Demo student accounts need a password set by an administrator before they can sign in.
 
 ### 3. Set Up the Backend
 
